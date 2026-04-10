@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String         @id @default(uuid())
+  email     String         @unique
+  password  String
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  exams     Exam[]
+  profile   Profile?
+  schedules UserSchedule[]
+
+  @@map("users")
+}
+
+model Profile {
+  id               String  @id @default(uuid())
+  userId           String  @unique @map("user_id")
+  fullName         String? @map("full_name")
+  avatarUrl        String? @map("avatar_url")
+  subscriptionTier String  @default("free") @map("subscription_tier")
+  user             User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Exam {
+  id        String         @id @default(uuid())
+  title     String
+  agency    String?
+  isCustom  Boolean        @default(false) @map("is_custom")
+  userId    String?        @map("user_id")
+  subjects  ExamSubject[]
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedules UserSchedule[]
+
+  @@index([userId], map: "exams_user_id_fkey")
+  @@map("exams")
+}
+
+model ExamSubject {
+  id       String         @id @default(uuid())
+  examId   String         @map("exam_id")
+  name     String
+  weight   Int            @default(1)
+  exam     Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sessions StudySession[]
+
+  @@index([examId], map: "exam_subjects_exam_id_fkey")
+  @@map("exam_subjects")
+}
+
+model UserSchedule {
+  id          String         @id @default(uuid())
+  userId      String         @map("user_id")
+  examId      String         @map("exam_id")
+  targetDate  DateTime       @map("target_date")
+  weeklyHours Json           @map("weekly_hours")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  sessions    StudySession[]
+  exam        Exam           @relation(fields: [examId], references: [id])
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([examId], map: "user_schedules_exam_id_fkey")
+  @@index([userId], map: "user_schedules_user_id_fkey")
+  @@map("user_schedules")
+}
+
+model StudySession {
+  id              String       @id @default(uuid())
+  scheduleId      String       @map("schedule_id")
+  subjectId       String       @map("subject_id")
+  scheduledDate   DateTime     @map("scheduled_date")
+  durationMinutes Int          @map("duration_minutes")
+  isRevision      Boolean      @default(false) @map("is_revision")
+  status          String       @default("pending")
+  completedAt     DateTime?    @map("completed_at")
+  schedule        UserSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  subject         ExamSubject  @relation(fields: [subjectId], references: [id])
+
+  @@index([scheduleId], map: "study_sessions_schedule_id_fkey")
+  @@index([subjectId], map: "study_sessions_subject_id_fkey")
+  @@map("study_sessions")
+}
